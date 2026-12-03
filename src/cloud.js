@@ -1,4 +1,4 @@
-import {flushEconomy,canonicalStats,economyReady,acceptWallets,checkpointLegacy} from './economy.js';
+import {flushEconomy,canonicalStats,economyReady,acceptWallets,checkpointLegacy,startEconomy,ensureEconomyMigration,bootstrapEconomy} from './economy.js';
 import {flushRanked} from './ranked.js';
 import { keepSkins } from './skins.js';
 // Sign-in through the hub and the player's save on the server.
@@ -242,12 +242,13 @@ function adopt(save) {
 async function push(version,attempt=0) {
   const account=owner;
   if(attempt>=3)throw new Error("Сохранение изменилось на другом устройстве. Повтори синхронизацию.");
+  await ensureEconomyMigration();
   await flushRanked().catch(() => {});
   await flushEconomy();
   if(read(OWNER_KEY)!==account)return;
   const local = localCopy();
   const sentRevision = revision;
-  const r = await api('PUT', { state: local.state || {}, stats: local.stats || {}, version, owner:account, championsVersion:1 });
+  const r = await api('PUT', { state: local.state || {}, stats: local.stats || {}, version, owner:account, championsVersion:1, economyVersion:1 });
   if(read(OWNER_KEY)!==account)return;
   if (r.status === 409) {
     const conflict=await r.json();
@@ -341,8 +342,16 @@ export async function start({ replaced } = {}) {
     return;
   }
   document.getElementById('cloud-auth-needed')?.remove();
+  const before=localCopy();
   owner = server.owner;
+  if((before.owner&&before.owner!==owner)||!(before.state||before.stats)){
+    try{await bootstrapEconomy(owner)}catch{showSignInNotice(true);return new Promise(()=>{})}
+  }else if(!before.owner){write(OWNER_KEY,owner)}
   write(LAST_ENTRY_KEY,{owner,at:Date.now()});
+  if(read(OWNER_KEY)===owner){
+    try{const imported=await startEconomy();if(imported?.save)server={...server,save:imported.save}}
+    catch{write(DIRTY_KEY,1);return}
+  }
   if (read(OWNER_KEY) === owner && server.save?.stats?.champions) acceptChampions(server.save.stats.champions);
   const recovered=recoverModes(localCopy(),server);
   if(recovered){adopt(recovered);write(DIRTY_KEY,1);write(OWNER_KEY,owner);window.dispatchEvent(new Event('filword-account-ready'));flush();return;}

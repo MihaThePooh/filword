@@ -25,6 +25,10 @@ export function mergePendingRanked(proofs){
   write(data);
 }
 
+export function installLegacyRecipe(mode,plan){
+  write({device:plan.device,recipe:plan.recipe,queue:[]},mode);
+}
+
 export async function startRanked(mode){
   activeMode=mode;
   if(!owner())return;

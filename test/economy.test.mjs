@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectEconomy,startEconomy,recordEconomy,flushEconomy,pendingEconomy,canonicalStats,legacyConflict} from '../src/economy.js';
+import {projectEconomy,startEconomy,recordEconomy,flushEconomy,pendingEconomy,canonicalStats,provisionalWallet} from '../src/economy.js';
 
 const wallet=coins=>({coins,coinsEarned:coins,coinsSpent:0,wordsFound:0,bonusFound:0,defsOpened:0,maxWords:0,
   cleanBoards:0,sniperBoards:0,hintsUsed:0,totalMs:0,solved:0,shuffles:0,awardCoins:{},
@@ -26,7 +26,7 @@ test('durable journal keeps in-flight changes, clears only receipts, and correct
   let release,request;
   const canonical={adult:wallet(1000),kids:wallet(0)};
   globalThis.fetch=async(path,opts)=>{
-    if(path==='/api/economy')return new Response(JSON.stringify({owner:'00000000-0000-4000-8000-000000000103',wallets:canonical}));
+    if(path==='/api/economy'||path==='/api/economy/legacy')return new Response(JSON.stringify({owner:'00000000-0000-4000-8000-000000000103',wallets:canonical}));
     request=JSON.parse(opts.body);
     return new Promise(resolve=>{release=result=>resolve(new Response(JSON.stringify(result)))})
   };
@@ -50,9 +50,8 @@ test('durable journal keeps in-flight changes, clears only receipts, and correct
   assert.deepEqual(s.shop.owned,[]);assert.equal(s.shop.active,null);
 });
 
-test('legacy differences stay pending instead of silently erasing offline purchases',()=>{
- const wallets={adult:wallet(1000),kids:wallet(0)};
- assert.equal(legacyConflict({adult:JSON.stringify({coins:1100})},wallets),true);
- assert.equal(legacyConflict({adult:JSON.stringify({coins:500,skins:{owned:['c21']}})},wallets),true);
- assert.equal(legacyConflict({adult:JSON.stringify({coins:1000})},wallets),false);
+test('provisional wallets preserve old possessions and balances before connection',()=>{
+ const s=provisionalWallet({coins:1234,skins:{owned:['c21'],active:'cats'},shop:{owned:['rug']},awardCoins:{rich:300}});
+ assert.equal(s.coins,1234);assert.deepEqual(s.skins.owned,['c21']);assert.deepEqual(s.shop.owned,['rug']);
+ assert.equal(s.awardCoins.rich,300);
 });

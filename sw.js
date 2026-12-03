@@ -6,7 +6,7 @@
 // new CACHE version, which downloads them again on install. So the game starts
 // without re-downloading megabytes, online or not.
 
-const CACHE = 'filword-v103';
+const CACHE = 'filword-v104';
 // Every file the game needs. On the very first visit modules load before the
 // worker starts, so they must be listed here to work offline (a test checks it).
 const CORE = ['src/economy.js', 'src/ranked.js', 'src/cat-picker.js', 'src/feedback.js', 'src/word-policy.js', 'data/skins/normalized-v86/c21.svg', 'data/skins/normalized-v86/c22.svg', 'data/skins/normalized-v86/c23.svg', 'data/skins/normalized-v86/c24.svg', 'data/skins/normalized-v86/c25.svg', 'data/skins/normalized-v86/c26.svg', 'data/skins/normalized-v86/c27.svg', 'data/skins/normalized-v86/c28.svg', 'data/skins/normalized-v86/c29.svg', 'data/skins/normalized-v86/c30.svg', 'data/skins/normalized-v86/c31.svg', 'data/skins/normalized-v86/c32.svg', 'data/skins/normalized-v86/c33.svg', 'data/skins/normalized-v86/c34.svg', 'data/skins/normalized-v86/c35.svg', 'data/skins/normalized-v86/c36.svg', 'data/skins/normalized-v86/c37.svg', 'data/skins/normalized-v86/c38.svg', 'data/skins/normalized-v86/c39.svg', 'data/skins/normalized-v86/c40.svg', 'data/skins/normalized-v86/c41.svg', 'data/skins/normalized-v86/c42.svg', 'data/skins/normalized-v86/c43.svg', 'data/skins/normalized-v86/c44.svg', 'data/skins/normalized-v86/c45.svg', 'data/skins/normalized-v86/c46.svg', 'data/skins/normalized-v86/c47.svg', 'data/skins/normalized-v86/c01.svg', 'data/skins/normalized-v86/c02.svg', 'data/skins/normalized-v86/c03.svg', 'data/skins/normalized-v86/c04.svg', 'data/skins/normalized-v86/c05.svg', 'data/skins/normalized-v86/c06.svg', 'data/skins/normalized-v86/c07.svg', 'data/skins/normalized-v86/c08.svg', 'data/skins/normalized-v86/c09.svg', 'data/skins/normalized-v86/c10.svg', 'data/skins/normalized-v86/c11.svg', 'data/skins/normalized-v86/c12.svg', 'data/skins/normalized-v86/c12-large.svg', 'data/skins/normalized-v86/c13.svg', 'data/skins/normalized-v86/c14.svg', 'data/skins/normalized-v86/c15.svg', 'data/skins/normalized-v86/c16.svg', 'data/skins/normalized-v86/c17.svg', 'data/skins/normalized-v86/c18.svg', 'data/skins/normalized-v86/c19.svg', 'data/skins/normalized-v86/c20.svg', 'data/skins/normalized-v86/v01.svg', 'data/skins/normalized-v86/v01-large.svg', 'data/skins/normalized-v86/v03.svg', 'data/skins/normalized-v86/v03-large.svg', 'data/skins/normalized-v86/v04.svg', 'data/skins/normalized-v86/v09.svg', 'data/skins/normalized-v86/v09-large.svg', 'data/skins/normalized-v86/v10.svg', 'data/skins/normalized-v86/v10-large.svg', 'data/skins/normalized-v86/v11.svg', 'data/skins/normalized-v86/v11-large.svg', 'data/skins/normalized-v86/v12.svg', 'data/skins/normalized-v86/v14.svg', 'data/skins/normalized-v86/v16.svg', 'data/skins/normalized-v86/v17.svg', 'data/skins/normalized-v86/v19.svg', 'data/skins/normalized-v86/v22.svg', 'data/skins/normalized-v86/v24.svg', 'data/skins/normalized-v86/v26.svg', 'data/skins/normalized-v86/v27.svg', 'data/skins/normalized-v86/v27-large.svg', 'data/skins/normalized-v86/v32.svg', 'data/skins/normalized-v86/v40.svg', 'data/skins/normalized-v86/prize-bronze.svg', 'data/skins/normalized-v86/prize-bronze-large.svg', 'data/skins/normalized-v86/prize-silver.svg', 'data/skins/normalized-v86/prize-silver-large.svg', 'data/skins/normalized-v86/prize-gold.svg', 'data/skins/normalized-v86/prize-gold-large.svg', 'data/skins/collection-v1/v04-redesign-v85.svg', 'data/skins/collection-v1/v12-redesign-v84.svg', 'data/skins/collection-v1/v01-full-v83.svg', 'data/skins/collection-v1/v03-full-v83.svg', 'data/skins/collection-v1/v09-full-v83.svg', 'data/skins/collection-v1/v10-full-v83.svg', 'data/skins/collection-v1/v11-full-v83.svg', 'data/skins/collection-v1/v12-full-v83.svg', 'data/skins/collection-v1/v27-full-v83.svg', 'src/account.js', 'src/champions.js', 'src/leaderboard.js', 'data/skins/champions/bronze.svg', 'data/skins/champions/bronze-large.svg', 'data/skins/champions/silver.svg', 'data/skins/champions/silver-large.svg', 'data/skins/champions/gold.svg', 'data/skins/champions/gold-large.svg', 'src/swipe-sheet.js', 'src/header-contrast.js', 'src/offline.js', 'data/words.json', 'data/kids.json', 'data/bonus.json', 'data/bonus-defs.json', './', 'index.html', 'style.css', 'manifest.webmanifest', 'data/words.json.gz',
@@ -73,17 +73,23 @@ self.addEventListener('activate', event => {
     if (!ready) throw new Error('Offline package missing');
     await announce(await ready.json());
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => /^filword-v\d+$/.test(key) && key !== CACHE).map(key => caches.delete(key)));
+    const previous=keys.filter(key => /^filword-v\d+$/.test(key) && key !== CACHE);
+    await Promise.all(previous.map(key => caches.delete(key)));
+    let reload=previous.length>0;
     // An already open old page may otherwise keep showing a blank local game
-    // after the new worker activates. Reload only when identity is unavailable.
+    // after activation. A completed version update opens its new shell without
+    // a manual refresh; pagehide persists the old page before navigation.
     const authCheck=new AbortController();const authTimeout=setTimeout(()=>authCheck.abort(),3000);
     try{
       const response=await fetch(new URL('api/save',self.registration.scope),{credentials:'same-origin',cache:'no-store',signal:authCheck.signal});
-      if(response.status===401||response.status===403){
-        const windows=await self.clients.matchAll({type:'window'});
-        for(const client of windows)client.navigate(client.url).catch(()=>{});
-      }
+      if(response.status===401||response.status===403)reload=true;
     }catch{}finally{clearTimeout(authTimeout)}
+    if(reload){
+      const windows=await self.clients.matchAll({type:'window'});
+      // Do not await navigation inside activation: the new navigation needs
+      // this worker to finish activating before it can serve its shell.
+      for(const client of windows)if(client.url.startsWith(self.registration.scope))client.navigate(client.url).catch(()=>{});
+    }
 
   })());
 });

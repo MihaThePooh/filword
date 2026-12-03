@@ -56,7 +56,7 @@ const STORAGE_KEY = CFG.stateKey;
 const BOARD_SIZE = CFG.size;
 // Shown in the menu, so it is easy to tell which version a phone runs.
 // Must match CACHE in sw.js (a test checks it).
-export const VERSION = 103;
+export const VERSION = 104;
 const STATS_KEY = CFG.statsKey;
 setupHeaderContrast();
 // Only the middle part of a cell reacts to the finger. Crossing a corner
@@ -122,7 +122,6 @@ async function init() {
     const layoutChanged=JSON.stringify(nextCats)!==JSON.stringify(boardCats);boardCats=nextCats;
     if(coinFx){coinFx.reset();applyTheme(stats);applySkin(stats);render();renderShop();if(event.detail?.journalChanged||layoutChanged)saveState()}
   });
-  window.addEventListener('filword-economy-legacy-pending',()=>toast('На устройстве осталось старое несинхронизированное сохранение. Его копия сохранена; кошелёк ждёт проверки.'));
   window.addEventListener('filword-economy-rejected',()=>toast('Часть операций не подтверждена сервером. Баланс и коллекция обновлены; поле сохранено.'));
   window.addEventListener('filword-ranked-ready',()=>{
     if(!board)return;
@@ -176,7 +175,7 @@ async function init() {
   // when the game can really start.
   await synced;
   await startRanked(MODE);
-  try{await startEconomy()}catch(error){if(!economyReady())toast(error.message==='economy_legacy_pending'?'Старое несинхронизированное сохранение ждёт проверки. Его копия сохранена.':'Для проверки кошелька подключись к интернету. Поле сохранено.')}
+  try{await startEconomy()}catch(error){if(!economyReady())toast('Для проверки кошелька подключись к интернету. Поле сохранено.')}
   await loader.done();
   stats = canonicalStats({ solved: 0, used: [], coins: 0, ...loadJson(STATS_KEY) },MODE);
   // «Монет заработано» is counted only since 02.11.2026. Whatever is in the
