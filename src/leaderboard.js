@@ -1,4 +1,5 @@
 import {accountApi,syncNow} from './cloud.js';
+import {pendingRankedCount} from './ranked.js';
 import {show,hide} from './sheets.js';
 import {PRIZE_CATS,championsOf,equippedCats,equipPrize,removeCat} from './champions.js';
 import {ALL_CATS,skinsOf} from './skins.js';
@@ -59,8 +60,10 @@ export function setupLeaderboard({getStats,setStats,capacity,chooseCat}) {
     try {
       await syncNow();const response=await accountApi('/api/leaderboard');
       if(!response.ok)throw Error(response.status===401?'Войди в аккаунт, чтобы увидеть рейтинг.':'Рейтинг пока недоступен. Попробуй ещё раз.');
-      const data=await response.json();status.textContent='Места определяются по общему числу закрытых полей взрослой и детской версии. При равенстве выше более ранний результат. Рейтинг появляется после первого закрытого поля. Если ты не задавал свой ник, возьмётся небольшая часть твоей почты. Остальная часть будет закрыта звёздочками и не видна другим игрокам.';
+      const data=await response.json();status.textContent='Новые поля засчитываются после серверной проверки. Без интернета можно играть после первого онлайн-запуска; результаты отправятся при подключении. Прежний прогресс сохранён. Места определяются по общему числу закрытых полей взрослой и детской версии. При равенстве выше более ранний результат. Рейтинг появляется после первого закрытого поля. Если ты не задавал свой ник, возьмётся небольшая часть твоей почты. Остальная часть будет закрыта звёздочками и не видна другим игрокам.';
       if(data.rows.some(r=>r.start_source==='registration'))status.textContent+=' Для старых аккаунтов отсчёт ведётся с даты регистрации.';
+      const pending=pendingRankedCount();
+      if(pending)status.textContent+=` Ещё ${pending} ${plural(pending,'поле ожидает','поля ожидают','полей ожидают')} проверки. Прогресс сохранён.`;
       const form=node('form',undefined,'leader-nick');const input=node('input');input.maxLength=24;input.setAttribute('aria-label','Твой ник');
       const currentNick=data.rows.find(r=>r.self)?.nickname||'не задан';
       input.placeholder=`Твой ник сейчас: ${currentNick}`;input.title=input.placeholder;
@@ -90,7 +93,7 @@ export function setupLeaderboard({getStats,setStats,capacity,chooseCat}) {
         }body.append(tr);
       }
       content.append(table,node('p',`Всего игроков: ${amount(data.total)}`,'leader-total'));renderPrizes(content,getStats(),setStats,capacity,chooseCat,getStats);
-    }catch(err){status.textContent=err.message;const retry=node('button','Попробовать снова');retry.onclick=open;content.append(retry)}
+    }catch(err){status.textContent=err.message;const retry=node('button',undefined,'leader-retry');retry.type='button';retry.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15-6.7L21 7M21 3v4h-4M21 13a9 9 0 0 1-15 6.7L3 17M3 21v-4h4"/></svg><span>Попробовать снова</span>';retry.onclick=open;content.append(retry)}
   }
   item.onclick=open;
   return {open,renderAchievement(target){renderPrizes(target,getStats(),setStats,capacity,chooseCat,getStats)}};

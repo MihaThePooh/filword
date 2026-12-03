@@ -193,7 +193,7 @@ export function showShuffleCard(stats, onShuffle) {
       <div class="win-title">Круг пройден!</div>
       <div class="win-stats"></div>
       <button class="win-next" type="button">Шафл!</button>
-      <div class="win-hint">Слова перемешаются, поля начнутся с первого.<br>Монеты останутся.</div>
+      <div class="win-hint">Слова перемешаются, поля начнутся с первого.</div>
     </div>`;
   overlay.querySelector('.win-stats').textContent =
     `Все ${stats.solved} ${plural(stats.solved, 'поле', 'поля', 'полей')} пройдены. Ты получишь ранг «шафл ${next}».`;

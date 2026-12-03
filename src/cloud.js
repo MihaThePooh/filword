@@ -1,3 +1,4 @@
+import {flushRanked} from './ranked.js';
 import { keepSkins } from './skins.js';
 // Sign-in through the hub and the player's save on the server.
 //
@@ -239,6 +240,7 @@ function adopt(save) {
 
 async function push(version,attempt=0) {
   if(attempt>=3)throw new Error("Сохранение изменилось на другом устройстве. Повтори синхронизацию.");
+  await flushRanked().catch(() => {});
   const local = localCopy();
   const sentRevision = revision;
   const r = await api('PUT', { state: local.state || {}, stats: local.stats || {}, version, championsVersion:1 });

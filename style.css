@@ -367,6 +367,12 @@ body .action:disabled svg { opacity: .5; }
   max-height: 82dvh; overflow: auto; border-radius: 20px 20px 0 0; padding: 16px 16px 26px;
 }
 .shoppanel h2 { margin: 2px 0 2px; font-size: 20px; }
+.progress-card[role=button] { cursor: pointer; touch-action: manipulation; }
+.progress-card[role=button]:focus-visible { outline: 2px solid #637f69; outline-offset: 3px; }
+.progress-help p { margin: 14px 0; font-size: 15px; line-height: 1.55; }
+.progress-help h3 { margin: 22px 0 8px; font-size: 17px; }
+.progress-help-close { width: 100%; margin-top: 6px; padding: 13px 16px; border: 0; border-radius: 12px; background: #637f4c; color: #fff; font: inherit; font-weight: 600; }
+.progress-help-close:focus-visible { outline: 2px solid #637f69; outline-offset: 3px; }
 .shoppanel .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
 .shelf { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .sitem { border: 0; background: none; padding: 0; cursor: pointer; text-align: center; color: var(--text); font: inherit; }
@@ -1015,3 +1021,11 @@ body header #coin-count{transform:none}
 .menu-sheet::after{bottom:0;background:linear-gradient(to top,rgba(48,60,34,.28),rgba(48,60,34,.10) 45%,transparent);border-radius:0 0 10px 10px}
 .menu-sheet.menu-more-above::before,.menu-sheet.menu-more-below::after{opacity:1}
 @media(prefers-reduced-motion:reduce){.menu-sheet::before,.menu-sheet::after{transition:none}}
+
+/* Retry is a primary touch action, matching the game's green confirmation buttons. */
+.leader-retry{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:8px;padding:12px 18px;border:1px solid #526b3e;border-radius:14px;background:#5d7846;color:#fff;font:inherit;font-size:15px;font-weight:600;line-height:22px;cursor:pointer;box-shadow:0 3px 9px rgba(48,65,35,.12);transition:background .12s,transform .12s,box-shadow .12s}
+.leader-retry svg{width:19px;height:19px;flex:none}
+.leader-retry:focus-visible{outline:2px solid #425e32;outline-offset:3px}
+.leader-retry:active{background:#496236;transform:translateY(1px);box-shadow:0 1px 3px rgba(48,65,35,.12)}
+@media(hover:hover){.leader-retry:hover{background:#526e3e}}
+@media(prefers-reduced-motion:reduce){.leader-retry{transition:none}.leader-retry:active{transform:none}}

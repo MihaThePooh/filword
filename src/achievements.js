@@ -12,6 +12,7 @@ import { skinsOf, CAT_ROSTER } from './skins.js';
 import { shopOf } from './shop.js';
 import { plural } from './stats.js';
 import { fmtClock, fmtSpan } from './timer.js';
+import { SHUFFLE_ABOUT } from './progress.js';
 
 const form = (forms) => (n) => `${n} ${plural(n, ...forms)}`;
 
@@ -50,7 +51,7 @@ export const ACHIEVEMENTS = [
     about: 'Собери всю коллекцию из 64 котиков. Награда 15 000 монет выдаётся один раз.',
     read: (s) => skinsOf(s).owned.length, stars: [CAT_ROSTER.length], coins: [15000] },
   { id: 'veteran', name: 'Ветеран', goal: form(['шафл', 'шафла', 'шафлов']),
-    about: 'Пройди весь круг полей: слова перемешаются, и круг начнётся заново — это шафл.',
+    about: SHUFFLE_ABOUT,
     read: (s) => s.shuffles || 0, stars: [1, 2, 5], coins: [1000, 5000, 30000] },
 ];
 

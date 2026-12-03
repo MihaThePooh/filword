@@ -10,6 +10,12 @@ import { MODES } from './mode.js';
 // splits. Per mode: see mode.js.
 export const CYCLE_BOARDS = MODES.adult.cycle;
 
+export const SHUFFLE_ABOUT = 'Шафл — новый круг с новыми полями. '
+  + 'В течение круга каждое загаданное слово встречается только один раз. '
+  + 'После шафла слова снова становятся доступны, а поля создаются заново: '
+  + 'меняются сочетания слов и расположение букв. Знакомые слова — новые головоломки. '
+  + 'Общий игровой прогресс сохраняется.';
+
 export function cycleDone(stats, cycle = CYCLE_BOARDS) {
   return (stats.solved ?? 0) >= cycle;
 }

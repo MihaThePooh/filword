@@ -1,3 +1,4 @@
+import {startRanked,rankedBoard,completedRanked,attachLegacy,pendingRanked} from './ranked.js';
 import { setupAccount } from './account.js';
 import {setupFeedback} from './feedback.js';
 import { setupLeaderboard } from './leaderboard.js';
@@ -19,7 +20,7 @@ import { createSheet } from './sheet.js';
 import { loadDictionary, loadBonusWords, loadBonusDefs } from './dict-loader.js';
 import { showLoader, overall } from './loader.js';
 import { REWARD, PRICE, isBonusWord } from './rewards.js';
-import { shuffle, cycleDone } from './progress.js';
+import { shuffle, cycleDone, SHUFFLE_ABOUT } from './progress.js';
 import { MODES, currentMode, setMode } from './mode.js';
 import { ripple, confetti, showWinCard, showShuffleCard } from './celebrate.js';
 import { setupMenu } from './install.js';
@@ -54,7 +55,7 @@ const STORAGE_KEY = CFG.stateKey;
 const BOARD_SIZE = CFG.size;
 // Shown in the menu, so it is easy to tell which version a phone runs.
 // Must match CACHE in sw.js (a test checks it).
-export const VERSION = 97;
+export const VERSION = 102;
 const STATS_KEY = CFG.statsKey;
 setupHeaderContrast();
 // Only the middle part of a cell reacts to the finger. Crossing a corner
@@ -94,6 +95,7 @@ let used = new Set(); // every word ever found - never shown again
 async function init() {
   document.getElementById('version').textContent = `Версия ${VERSION}`;
   setupMenu();
+  setupProgressHelp();
   setupAccount();
   setupFeedback({version:VERSION,context:()=>({mode:MODE,board:(stats.solved||0)+1}),notify:toast});
   new ResizeObserver(()=>{fitWalletHeader();fitProgressHeader()}).observe(document.querySelector('header'));
@@ -112,6 +114,11 @@ async function init() {
     if(MODE !== 'adult')return;
     stats={...stats,...loadJson(STATS_KEY)};
     if(coinFx){coinFx.reset();renderHeader();}
+  });
+  window.addEventListener('filword-ranked-ready',()=>{
+    if(!board)return;
+    board=attachLegacy(board);
+    saveState();
   });
   document.getElementById('logout').addEventListener('click', (e) => { e.preventDefault(); cloud.logout(); });
   // The save is fetched while the dictionary loads; the board waits for both.
@@ -159,6 +166,7 @@ async function init() {
   // The save first, then the last letters: the phrase is lit to the end only
   // when the game can really start.
   await synced;
+  await startRanked(MODE);
   await loader.done();
   stats = { solved: 0, used: [], coins: 0, ...loadJson(STATS_KEY) };
   // «Монет заработано» is counted only since 02.11.2026. Whatever is in the
@@ -180,7 +188,7 @@ async function init() {
   if (isExcludedWord(stats.longestWord)) stats.longestWord = '';
   // The whole board is saved, not just its seed: the next board depends on
   // which words are used up, so a seed alone would not rebuild the same one.
-  if (saved?.board?.letters) showBoard(saved.board, saved.found, saved.hint, saved.bonus, saved.log,
+  if (saved?.board?.letters) showBoard(attachLegacy(saved.board), saved.found, saved.hint, saved.bonus, saved.log,
     saved.time ?? { ms: 0, last: null, timed: false }, saved.cats);
   else newBoard();
   // Pay out anything already earned (progress from before achievements, or a
@@ -207,6 +215,36 @@ async function init() {
 }
 
 function catStats(){return {...stats,champions:loadJson(cloud.STATS_KEY)?.champions}}
+
+function setupProgressHelp() {
+  const trigger=document.querySelector('.progress-card');
+  const wrap=document.createElement('div');
+  wrap.className='shopwrap';wrap.id='progressHelp';wrap.hidden=true;
+  wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');
+  wrap.setAttribute('aria-labelledby','progressHelpTitle');
+  const panel=document.createElement('div');panel.className='shoppanel progress-help';
+  panel.innerHTML='<h2 id="progressHelpTitle" tabindex="-1">Твой прогресс</h2>'
+    +'<p><b>Слова</b> — сколько загаданных слов найдено на этом поле.</p>'
+    +`<p><b>Поля</b> — сколько полей пройдено в текущем круге из ${CFG.cycle.toLocaleString('ru-RU')}.</p>`
+    +'<h3>Что такое шафл?</h3><p class="shuffle-about"></p>'
+    +'<button type="button" class="progress-help-close">Понятно</button>';
+  panel.querySelector('.shuffle-about').textContent=SHUFFLE_ABOUT;
+  wrap.append(panel);document.body.append(wrap);
+  const close=()=>{hide(wrap);trigger.setAttribute('aria-expanded','false');trigger.focus({preventScroll:true})};
+  const open=()=>{show(wrap,close);trigger.setAttribute('aria-expanded','true');panel.querySelector('h2').focus({preventScroll:true})};
+  trigger.addEventListener('click',open);
+  trigger.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();open()}});
+  panel.querySelector('.progress-help-close').addEventListener('click',close);
+  wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
+  wrap.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();close();return}
+    if(e.key!=='Tab')return;
+    const buttons=[...panel.querySelectorAll('button')];
+    const first=buttons[0],last=buttons.at(-1),active=document.activeElement;
+    if(e.shiftKey&&(active===first||active===panel.querySelector('h2'))){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&active===last){e.preventDefault();first.focus()}
+  });
+}
 function catLayout(){return boardCats.plan.map(([,cell,id])=>[cell,id])}
 function updateCats(next,oldId,newId){
   stats=next;
@@ -573,7 +611,7 @@ function newBoard() {
   }
   let next;
   try {
-    next = generateBoard(index, { size: BOARD_SIZE, seed: Date.now(), used });
+    next = rankedBoard(index) || generateBoard(index, { size: BOARD_SIZE, seed: Date.now(), used });
   } catch (err) {
     if (!(err instanceof OutOfWordsError)) throw err;
     // Should not happen with the cycle below the dictionary size, but just in case.
@@ -588,7 +626,7 @@ function doShuffle() {
   used = new Set();
   saveStats();
   confetti();
-  showBoard(generateBoard(index, { size: BOARD_SIZE, seed: Date.now(), used }), []);
+  showBoard(rankedBoard(index) || generateBoard(index, { size: BOARD_SIZE, seed: Date.now(), used }), []);
 }
 
 // The new board arrives with a wave from a random cell: each cell swaps its
@@ -850,6 +888,7 @@ function markFound(i) {
   if (solvedNow) {
     stopClock();
     stats.solved++;
+    completedRanked(board);
     if (!hintUsedThisBoard) stats.cleanBoards = (stats.cleanBoards || 0) + 1;
     if (!bonusFound.length) stats.sniperBoards = (stats.sniperBoards || 0) + 1;
     if (boardTimed) {
@@ -1023,7 +1062,7 @@ function renderHeader() {
 
 function saveState() {
   const time = { ms: clock.elapsed(), last: lastFindAt, timed: boardTimed, hinted: hintUsedThisBoard };
-  saveJson(STORAGE_KEY, { board, found: [...found], hint, bonus: bonusFound, log: wordLog, time, cats: boardCats });
+  saveJson(STORAGE_KEY, { board, found: [...found], hint, bonus: bonusFound, log: wordLog, time, cats: boardCats, rankedProofs:pendingRanked() });
 }
 
 function saveStats() {
