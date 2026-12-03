@@ -1,3 +1,4 @@
+import {startEconomy,economyReady,recordEconomy,recordBoardEconomy,pendingEconomy,canonicalStats} from './economy.js';
 import {startRanked,rankedBoard,completedRanked,attachLegacy,pendingRanked} from './ranked.js';
 import { setupAccount } from './account.js';
 import {setupFeedback} from './feedback.js';
@@ -55,7 +56,7 @@ const STORAGE_KEY = CFG.stateKey;
 const BOARD_SIZE = CFG.size;
 // Shown in the menu, so it is easy to tell which version a phone runs.
 // Must match CACHE in sw.js (a test checks it).
-export const VERSION = 102;
+export const VERSION = 103;
 const STATS_KEY = CFG.statsKey;
 setupHeaderContrast();
 // Only the middle part of a cell reacts to the finger. Crossing a corner
@@ -115,6 +116,14 @@ async function init() {
     stats={...stats,...loadJson(STATS_KEY)};
     if(coinFx){coinFx.reset();renderHeader();}
   });
+  window.addEventListener('filword-economy-updated',event=>{
+    if(!board)return;stats={...stats,...loadJson(STATS_KEY)};
+    const nextCats=syncCats(board.words,fieldCats(stats,BOARD_SIZE*BOARD_SIZE),boardCats,found.keys());
+    const layoutChanged=JSON.stringify(nextCats)!==JSON.stringify(boardCats);boardCats=nextCats;
+    if(coinFx){coinFx.reset();applyTheme(stats);applySkin(stats);render();renderShop();if(event.detail?.journalChanged||layoutChanged)saveState()}
+  });
+  window.addEventListener('filword-economy-legacy-pending',()=>toast('На устройстве осталось старое несинхронизированное сохранение. Его копия сохранена; кошелёк ждёт проверки.'));
+  window.addEventListener('filword-economy-rejected',()=>toast('Часть операций не подтверждена сервером. Баланс и коллекция обновлены; поле сохранено.'));
   window.addEventListener('filword-ranked-ready',()=>{
     if(!board)return;
     board=attachLegacy(board);
@@ -167,8 +176,9 @@ async function init() {
   // when the game can really start.
   await synced;
   await startRanked(MODE);
+  try{await startEconomy()}catch(error){if(!economyReady())toast(error.message==='economy_legacy_pending'?'Старое несинхронизированное сохранение ждёт проверки. Его копия сохранена.':'Для проверки кошелька подключись к интернету. Поле сохранено.')}
   await loader.done();
-  stats = { solved: 0, used: [], coins: 0, ...loadJson(STATS_KEY) };
+  stats = canonicalStats({ solved: 0, used: [], coins: 0, ...loadJson(STATS_KEY) },MODE);
   // «Монет заработано» is counted only since 02.11.2026. Whatever is in the
   // wallet plus what was spent must have been earned, so older saves start
   // from that floor instead of zero.
@@ -184,6 +194,7 @@ async function init() {
   if (MODE === 'kids') bonusWords = new Set(dictByWord.keys());
   else loadBonusWords().then((set) => { bonusWords = set; }).catch((err) => console.warn('no bonus words', err));
   used = new Set(stats.used);
+  saveStats();
   const saved = repairSavedWords(loadJson(STORAGE_KEY), dictionary, used);
   if (isExcludedWord(stats.longestWord)) stats.longestWord = '';
   // The whole board is saved, not just its seed: the next board depends on
@@ -286,8 +297,8 @@ let lastFindAt = null;
 let boardTimed = true;
 
 // Fold the time run so far into «Время на полях».
-function tickClock() { stats.totalMs = (stats.totalMs || 0) + clock.lap(); }
-function stopClock() { stats.totalMs = (stats.totalMs || 0) + clock.pause(); }
+function tickClock() { const ms=clock.lap();if(ms>0)recordEconomy(MODE,'time',{ms:Math.floor(Math.min(ms,86400000))});stats.totalMs = (stats.totalMs || 0) + ms; }
+function stopClock() { const ms=clock.pause();if(ms>0)recordEconomy(MODE,'time',{ms:Math.floor(Math.min(ms,86400000))});stats.totalMs = (stats.totalMs || 0) + ms; }
 function runClock() {
   if (board && found.size < board.words.length && document.visibilityState === 'visible') clock.start();
 }
@@ -567,6 +578,7 @@ function buyTried(replacement = null) {
   const info = tryingKind === 'skin' ? trySkin(stats, id) : tryOn(stats, id);
   const next = id && (tryingKind === 'skin' ? buySkin(catStats(), id,{replace:replacement,capacity:BOARD_SIZE*BOARD_SIZE}) : buy(stats, id));
   if (!next) return;
+  if(!recordEconomy(MODE,'buy',{category:tryingKind==='skin'?'cats':'backgrounds',item:id})){toast('Не удалось записать покупку. Проверь подключение и свободное место.');return}
   stats.coinsSpent = (stats.coinsSpent || 0) + (stats.coins - next.coins);
   next.coinsSpent = stats.coinsSpent;
   showSpend(stats.coins - next.coins);
@@ -622,6 +634,7 @@ function newBoard() {
 }
 
 function doShuffle() {
+  if(!recordEconomy(MODE,'shuffle')){toast('Не удалось записать шафл. Проверь подключение.');return}
   stats = shuffle({ ...stats, used: [...used] });
   used = new Set();
   saveStats();
@@ -770,6 +783,7 @@ function onUp(e) {
     // A real word that is not hidden here: reward it.
     const word = selection.map((c) => board.letters[c]).join('');
     const lastCell = selection.at(-1);
+    if(!recordBoardEconomy(MODE,'bonus',board,{cells:[...selection],wordCount:found.size+bonusFound.length+1})){toast('Для начисления монет нужно подтвердить кошелёк. Подключись к интернету.');selection=[];render();return}
     bonusFound.push(word);
     stats.bonusFound = (stats.bonusFound || 0) + 1;
     noteLongest(word);
@@ -814,6 +828,7 @@ function openDefinition(cell) {
 
 // Definition card for a hidden word or a bonus word from the list.
 function showWord(entry) {
+  recordBoardEconomy(MODE,'definition',board,{word:entry.b??board.words[entry.i].word});
   stats.defsOpened = (stats.defsOpened || 0) + 1;
   saveStats();
   runAchievements();
@@ -868,6 +883,8 @@ wordsEl.addEventListener('scroll', updateFades, { passive: true });
 addEventListener('resize', updateFades);
 
 function markFound(i) {
+  if(found.has(i))return;
+  if(!recordBoardEconomy(MODE,'word',board,{index:i,cells:board.words[i].cells,completed:found.size+1===board.words.length,clean:!hintUsedThisBoard,sniper:!bonusFound.length,wordCount:found.size+bonusFound.length+1})){toast('Для начисления монет нужно подтвердить кошелёк. Подключись к интернету.');return}
   revealCat(boardCats, i, board.words[i].cells);
   found.set(i, PALETTE[found.size % PALETTE.length]);
   stats.wordsFound = (stats.wordsFound || 0) + 1;
@@ -937,6 +954,7 @@ function onAction() {
   }
   const res = nextHint(hint, board.words, new Set(found.keys()));
   if (res.hint === hint) return;
+  if(!recordBoardEconomy(MODE,'hint',board,{index:res.hint.words.at(-1)})){toast('Не удалось записать подсказку. Проверь подключение.');return}
   stats.coins -= PRICE.hint;
   stats.hintsUsed = (stats.hintsUsed || 0) + 1;
   hintUsedThisBoard = true;
@@ -1062,7 +1080,7 @@ function renderHeader() {
 
 function saveState() {
   const time = { ms: clock.elapsed(), last: lastFindAt, timed: boardTimed, hinted: hintUsedThisBoard };
-  saveJson(STORAGE_KEY, { board, found: [...found], hint, bonus: bonusFound, log: wordLog, time, cats: boardCats, rankedProofs:pendingRanked() });
+  saveJson(STORAGE_KEY, { board, found: [...found], hint, bonus: bonusFound, log: wordLog, time, cats: boardCats, rankedProofs:pendingRanked(), economyEvents:pendingEconomy() });
 }
 
 function saveStats() {

@@ -1,3 +1,4 @@
+import {flushEconomy,canonicalStats,economyReady,acceptWallets,checkpointLegacy} from './economy.js';
 import {flushRanked} from './ranked.js';
 import { keepSkins } from './skins.js';
 // Sign-in through the hub and the player's save on the server.
@@ -146,12 +147,12 @@ function loginUrl() {
 
 const LAST_ENTRY_KEY = 'filword-last-confirmed-entry';
 const hasPlayableCopy=()=>Boolean(read(currentMode()==='kids'?KIDS_STATE_KEY:STATE_KEY));
-function showSignInNotice(networkProblem=false) {
+function showSignInNotice(networkProblem=false,storageProblem=false) {
   if (typeof document === 'undefined' || document.getElementById('cloud-auth-needed')) return;
   const notice=document.createElement('dialog');notice.id='cloud-auth-needed';notice.className='cloud-auth-needed';
   const card=document.createElement('div');card.className='cloud-entry-card';
-  const title=document.createElement('h2');title.textContent=networkProblem?'Не удалось загрузить сохранение':'Войди в аккаунт повторно';
-  const text=document.createElement('p');text.textContent=networkProblem
+  const title=document.createElement('h2');title.textContent=storageProblem?'Не хватает места для сохранения':networkProblem?'Не удалось загрузить сохранение':'Войди в аккаунт повторно';
+  const text=document.createElement('p');text.textContent=storageProblem?'Не удалось сохранить резервную копию старого прогресса. Освободи место на устройстве и повтори загрузку. Текущее сохранение не заменяем.':networkProblem
     ?'Проверь подключение к интернету и повтори загрузку. Сохранённый прогресс не заменяется новой игрой.'
     :'Нужно подтвердить вход, чтобы загрузить твои поля, статистику и монеты. После входа ты вернёшься в филворд.';
   card.append(title,text);
@@ -231,21 +232,27 @@ function adopt(save) {
   const [state, kidsState] = unpack(save.state);
   const [stats, kidsStats] = unpack(save.stats);
   write(STATE_KEY, state);
-  write(STATS_KEY, stats && keepSkins(withOwned(stats, boughtHere), previous));
+  write(STATS_KEY, stats && (economyReady()&&read(OWNER_KEY)===owner?canonicalStats(stats,'adult'):keepSkins(withOwned(stats, boughtHere), previous)));
   write(KIDS_STATE_KEY, kidsState);
-  write(KIDS_STATS_KEY, kidsStats && keepSkins(withOwned(kidsStats, shopOf(previousKids).owned), previousKids));
+  write(KIDS_STATS_KEY, kidsStats && (economyReady()&&read(OWNER_KEY)===owner?canonicalStats(kidsStats,'kids'):keepSkins(withOwned(kidsStats, shopOf(previousKids).owned), previousKids)));
   write(VERSION_KEY, save.version);
   write(DIRTY_KEY, null);
 }
 
 async function push(version,attempt=0) {
+  const account=owner;
   if(attempt>=3)throw new Error("Сохранение изменилось на другом устройстве. Повтори синхронизацию.");
   await flushRanked().catch(() => {});
+  await flushEconomy();
+  if(read(OWNER_KEY)!==account)return;
   const local = localCopy();
   const sentRevision = revision;
-  const r = await api('PUT', { state: local.state || {}, stats: local.stats || {}, version, championsVersion:1 });
+  const r = await api('PUT', { state: local.state || {}, stats: local.stats || {}, version, owner:account, championsVersion:1 });
+  if(read(OWNER_KEY)!==account)return;
   if (r.status === 409) {
-    const { save } = await r.json();
+    const conflict=await r.json();
+    if(conflict.error==='account_changed')throw new SignInNeeded();
+    const {save}=conflict;
     const recovered=recoverModes(localCopy(),{owner,save});
     if(recovered){adopt(recovered);write(DIRTY_KEY,1);await push(save.version ,attempt+1);onReplaced();return;}
     if (save && moreProgress(save.stats, localCopy().stats)) {
@@ -258,7 +265,9 @@ async function push(version,attempt=0) {
     return;
   }
   if (!r.ok) throw new Error(`save failed: ${r.status}`);
-  const { version: saved, champions } = await r.json();
+  const { version: saved, champions, wallets, owner:responseOwner } = await r.json();
+  if(wallets&&responseOwner!==account)throw new SignInNeeded();
+  if(wallets)acceptWallets(wallets);
   if (champions) acceptChampions(champions);
   write(VERSION_KEY, saved);
   // Changed again while the request was on its way - it goes with the next push.
@@ -272,6 +281,8 @@ function flush() {
   pushing = push(read(VERSION_KEY) ?? 0)
     .catch((err) => {
       if (err instanceof SignInNeeded) {signInNeeded = true;showSignInNotice();}
+      if(err.message==='economy_legacy_pending')signInNeeded=true;
+      if(err.message==='economy_account_changed'){signInNeeded=true;showSignInNotice()}
       // Keep local play available when sign-in expires.
       // Offline or the server is down: the copy stays dirty, the next change
       // or coming back online sends it.
@@ -305,6 +316,7 @@ export async function start({ replaced } = {}) {
     });
   }
   owner = read(OWNER_KEY);
+  try{checkpointLegacy()}catch{showSignInNotice(true,true);return new Promise(()=>{})}
   if (navigator.onLine === false) {
     if(hasPlayableCopy())return;
     showSignInNotice(true);return new Promise(()=>{});
@@ -381,7 +393,7 @@ export function mergeChampions(stats,award) {
 function acceptChampions(award) {
   const stats=read(STATS_KEY)||{};
   if(JSON.stringify(stats.champions)===JSON.stringify(award))return;
-  write(STATS_KEY,mergeChampions(stats,award));
+  write(STATS_KEY,economyReady()&&read(OWNER_KEY)===owner?canonicalStats({...stats,champions:award},'adult'):mergeChampions(stats,award));
   window.dispatchEvent(new CustomEvent('champions-updated'));
 }
 export async function syncNow() {
@@ -389,7 +401,10 @@ export async function syncNow() {
   if(pushing) await pushing;
   // A rival's save may have granted a prize since our last upload.
   if(owner && read(STATS_KEY)) write(DIRTY_KEY,1);
-  if(read(DIRTY_KEY)===1) await flush();
+  for(let pass=0;pass<3&&read(DIRTY_KEY)===1;pass++){
+    const before=read(VERSION_KEY);await flush();
+    if(read(VERSION_KEY)===before)break;
+  }
   if(read(DIRTY_KEY)===1) throw new Error('Не удалось сохранить игру. Проверь подключение.');
 }
 
