@@ -1029,3 +1029,5 @@ body header #coin-count{transform:none}
 .leader-retry:active{background:#496236;transform:translateY(1px);box-shadow:0 1px 3px rgba(48,65,35,.12)}
 @media(hover:hover){.leader-retry:hover{background:#526e3e}}
 @media(prefers-reduced-motion:reduce){.leader-retry{transition:none}.leader-retry:active{transform:none}}
+
+.leader-modes{display:flex;gap:8px;margin:12px 0}.leader-modes button{flex:1;min-height:44px;border:1px solid #879777;border-radius:14px;padding:10px 12px;background:#f0f3eb;color:#34432b;font:inherit}.leader-modes button[aria-pressed="true"]{background:#5d7846;color:white;border-color:#5d7846}.leader-modes button:focus-visible{outline:3px solid #96b770;outline-offset:3px}

@@ -1,3 +1,4 @@
+import {currentMode} from './mode.js';
 import {accountApi,syncNow} from './cloud.js';
 import {pendingRankedCount} from './ranked.js';
 import {show,hide} from './sheets.js';
@@ -51,16 +52,20 @@ export function setupLeaderboard({getStats,setStats,capacity,chooseCat}) {
   const item=node('button','Таблица лидеров');item.type='button';item.id='leaderItem';
   item.append(node('small','Поля за всё время и призовые котики'));
   document.querySelector('#statsItem').after(item);
-  let nickObserver;
+  let nickObserver,selectedMode=currentMode(),generation=0;
   const status=node('p',undefined,'sub');status.setAttribute('role','status');
   async function open() {
+    const requestId=++generation,mode=selectedMode;
     nickObserver?.disconnect();
     hide(document.querySelector('#menu'));content.replaceChildren(node('h2','Таблица лидеров'),status);
+    const tabs=node('div',undefined,'leader-modes');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Режим рейтинга');
+    for(const [value,label] of [['adult','Взрослый'],['kids','Детский']]){const tab=node('button',label);tab.type='button';tab.setAttribute('aria-pressed',String(mode===value));tab.onclick=()=>{selectedMode=value;open()};tabs.append(tab)}
+    content.insertBefore(tabs,status);
     show(wrap);status.textContent='Сохраняем прогресс и загружаем рейтинг…';
     try {
-      await syncNow();const response=await accountApi('/api/leaderboard');
+      await syncNow();const response=await accountApi('/api/leaderboard?mode='+mode);
       if(!response.ok)throw Error(response.status===401?'Войди в аккаунт, чтобы увидеть рейтинг.':'Рейтинг пока недоступен. Попробуй ещё раз.');
-      const data=await response.json();status.textContent='Новые поля засчитываются после серверной проверки. Без интернета можно играть после первого онлайн-запуска; результаты отправятся при подключении. Прежний прогресс сохранён. Места определяются по общему числу закрытых полей взрослой и детской версии. При равенстве выше более ранний результат. Рейтинг появляется после первого закрытого поля. Если ты не задавал свой ник, возьмётся небольшая часть твоей почты. Остальная часть будет закрыта звёздочками и не видна другим игрокам.';
+      const data=await response.json();if(requestId!==generation)return;status.textContent=`Новые поля засчитываются после серверной проверки. Без интернета можно играть после первого онлайн-запуска; результаты отправятся при подключении. Прежний прогресс сохранён. Сейчас открыт ${mode==='kids'?'детский':'взрослый'} рейтинг. У каждого режима свой зачёт полей и шафлов. При равенстве выше более ранний результат. Рейтинг появляется после первого закрытого поля. Если ты не задавал свой ник, возьмётся небольшая часть твоей почты. Остальная часть будет закрыта звёздочками и не видна другим игрокам.`;
       if(data.rows.some(r=>r.start_source==='registration'))status.textContent+=' Для старых аккаунтов отсчёт ведётся с даты регистрации.';
       const pending=pendingRankedCount();
       if(pending)status.textContent+=` Ещё ${pending} ${plural(pending,'поле ожидает','поля ожидают','полей ожидают')} проверки. Прогресс сохранён.`;
@@ -93,7 +98,7 @@ export function setupLeaderboard({getStats,setStats,capacity,chooseCat}) {
         }body.append(tr);
       }
       content.append(table,node('p',`Всего игроков: ${amount(data.total)}`,'leader-total'));renderPrizes(content,getStats(),setStats,capacity,chooseCat,getStats);
-    }catch(err){status.textContent=err.message;const retry=node('button',undefined,'leader-retry');retry.type='button';retry.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15-6.7L21 7M21 3v4h-4M21 13a9 9 0 0 1-15 6.7L3 17M3 21v-4h4"/></svg><span>Попробовать снова</span>';retry.onclick=open;content.append(retry)}
+    }catch(err){if(requestId!==generation)return;status.textContent=err.message;const retry=node('button',undefined,'leader-retry');retry.type='button';retry.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15-6.7L21 7M21 3v4h-4M21 13a9 9 0 0 1-15 6.7L3 17M3 21v-4h4"/></svg><span>Попробовать снова</span>';retry.onclick=open;content.append(retry)}
   }
   item.onclick=open;
   return {open,renderAchievement(target){renderPrizes(target,getStats(),setStats,capacity,chooseCat,getStats)}};
@@ -102,7 +107,7 @@ function renderPrizes(target,stats,setStats,capacity,chooseCat,getCurrent=()=>st
   const earned=championsOf(stats).owned;
   const box=node('section',undefined,'champions-section');const heading=node('h3','Чемпионы');
   const stars=node('span','★'.repeat(earned.length)+'☆'.repeat(3-earned.length),'astars');stars.setAttribute('aria-label',`Получено ${earned.length} из 3 звёзд`);heading.append(stars);box.append(heading);
-  box.append(node('p','Призы выдаются навсегда за первое достижение места: бронза — третье, серебро — второе, золото — первое. Каждый этап даёт котика, звезду и монеты один раз. Первое место сразу открывает все три этапа: 55 000 монет.','sub'));
+  box.append(node('p','Призы выдаются навсегда за первое достижение места: бронза — третье, серебро — второе, золото — первое. Место в любом из двух рейтингов открывает общий приз. Каждый этап даёт котика, звезду и монеты один раз на аккаунт; повторное получение в другом режиме не удваивает награду. Первое место сразу открывает все три этапа: 55 000 монет.','sub'));
   if(capacity===25)box.append(node('p','Призовые монеты поступают во взрослую версию игры. Котиков можно добавить в обеих версиях.','sub'));
   box.append(node('p','Любого из выигранных котиков можно поставить на поле. Нажми «Добавить на поле» и выбери котика, которого хочешь заменить. Если есть свободное место, призовой котик добавится сразу. Прежний котик останется в коллекции. Удерживай котика, чтобы рассмотреть его на весь экран.','sub'));
   for(const cat of [...PRIZE_CATS].sort((a,b)=>a.rank-b.rank)){
