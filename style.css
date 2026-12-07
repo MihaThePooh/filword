@@ -1014,13 +1014,9 @@ body header #coin-count{transform:none}
 .feedback-panel textarea::placeholder{color:#93998d;opacity:1}
 .feedback-panel label .feedback-optional{display:block;margin:4px 0 0;font-size:12px;font-weight:400;color:#7d8176}
 
-/* Non-interactive edge shadows indicate hidden menu items. */
+/* Keep the handle and scrolling list on one uninterrupted white surface. */
 .menu-sheet{isolation:isolate;position:relative}
-.menu-sheet::before,.menu-sheet::after{content:"";position:absolute;left:0;right:0;height:44px;z-index:2;pointer-events:none;opacity:0;transition:opacity .18s ease}
-.menu-sheet::before{top:24px;background:linear-gradient(to bottom,rgba(48,60,34,.24),rgba(48,60,34,.08) 45%,transparent)}
-.menu-sheet::after{bottom:0;background:linear-gradient(to top,rgba(48,60,34,.28),rgba(48,60,34,.10) 45%,transparent);border-radius:0 0 10px 10px}
-.menu-sheet.menu-more-above::before,.menu-sheet.menu-more-below::after{opacity:1}
-@media(prefers-reduced-motion:reduce){.menu-sheet::before,.menu-sheet::after{transition:none}}
+.menu-sheet > .sheet-content{background:#fff}
 
 /* Retry is a primary touch action, matching the game's green confirmation buttons. */
 .leader-retry{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:8px;padding:12px 18px;border:1px solid #526b3e;border-radius:14px;background:#5d7846;color:#fff;font:inherit;font-size:15px;font-weight:600;line-height:22px;cursor:pointer;box-shadow:0 3px 9px rgba(48,65,35,.12);transition:background .12s,transform .12s,box-shadow .12s}

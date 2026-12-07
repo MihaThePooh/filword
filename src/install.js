@@ -37,7 +37,7 @@ function standalone() {
 // Dynamic items precede sign-out; the version always closes the scroll area.
 function setupMenuScroll(menu) {
   const panel=menu.querySelector('.menu-sheet'),version=document.getElementById('version'),logout=document.getElementById('logout');
-  let scroller=null,frame=0;
+  let frame=0;
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update)};
   function update(){
     frame=0;
@@ -48,11 +48,7 @@ function setupMenuScroll(menu) {
     }
     if(version.parentElement!==content||content.lastElementChild!==version)content.append(version);
     if(logout&&(logout.parentElement!==content||logout.nextElementSibling!==version))content.insertBefore(logout,version);
-    if(scroller!==content){scroller?.removeEventListener('scroll',schedule);scroller=content;scroller.addEventListener('scroll',schedule,{passive:true})}
-    if(menu.hidden)return;
-    const below=content.scrollHeight-content.clientHeight-content.scrollTop>2;
-    panel.classList.toggle('menu-more-below',below);
-    panel.classList.toggle('menu-more-above',content.scrollTop>2);
+
   }
   new MutationObserver(schedule).observe(panel,{childList:true,subtree:true,characterData:true});
   new MutationObserver(schedule).observe(menu,{attributes:true,attributeFilter:['hidden']});

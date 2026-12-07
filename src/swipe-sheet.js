@@ -52,7 +52,7 @@ export function attachSwipe(panel, options) {
     if (!isOpen() || finishing || gesture || target.closest('input,select,textarea,[contenteditable="true"]')) return;
     animation?.cancel(); animation = null;
     const grip = Boolean(target.closest('.sheet-grip'));
-    gesture = { x, y, distance: 0, id, kind, active: false, blocked: !grip && content.scrollTop > 1,
+    gesture = { x, y, distance: 0, id, kind, active: false, blocked: !grip && (controller.options.handleOnly || content.scrollTop > 1),
       samples: [[performance.now(), y]] };
   }
   function move(x, y, event) {
