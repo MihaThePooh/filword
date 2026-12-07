@@ -200,6 +200,7 @@ export async function accountApi(path, method='GET', body, timeoutMs = 10000) {
   const prefix=typeof document==='undefined'?'':document.querySelector('meta[name=filword-api-prefix]')?.content||'';
   path=prefix+path;
   const opts = { method, credentials: 'same-origin', cache: 'no-store', headers: {} };
+  opts.headers['X-Filword-Generation']=String(read('filword-profile-generation:'+read(OWNER_KEY))||0);
   if(typeof window!=='undefined' && window.filwordPreviewPlayer) opts.headers['X-Preview-Player']=window.filwordPreviewPlayer;
   if (body) {
     opts.headers['Content-Type'] = 'application/json';
@@ -208,6 +209,14 @@ export async function accountApi(path, method='GET', body, timeoutMs = 10000) {
   let r = await boundedFetch(path, opts, timeoutMs);
   if ((r.status === 401 || r.status === 403) && await renewPass()) r = await boundedFetch(path, opts, timeoutMs);
   if (r.status === 401 || r.status === 403) throw new SignInNeeded();
+  if(r.status===410||r.status===409){
+    const problem=await r.clone().json().catch(()=>({}));const code=problem.detail?.error||problem.error;
+    if(code==='profile_deleted'||code==='profile_generation_changed'){
+      owner=null;clearTimeout(timer);timer=null;window.filwordProfileBlocked=true;
+      if(code==='profile_deleted')profileDeletedNotice();else location.reload();
+      throw new Error(code);
+    }
+  }
   return r;
 }
 
@@ -341,6 +350,12 @@ export async function start({ replaced } = {}) {
     if(!hasPlayableCopy()){showSignInNotice(true);return new Promise(()=>{});}
     return;
   }
+  const generation=read('filword-profile-generation:'+server.owner)||0;
+  if(server.deleted||generation!==(server.generation||0)){
+    clearProfileLocal(server.owner);write('filword-profile-generation:'+server.owner,server.generation||0);
+  }
+  if(server.deleted){write(OWNER_KEY,server.owner);owner=null;window.filwordProfileBlocked=true;profileDeletedNotice(server);return new Promise(()=>{});}
+  window.filwordProfileBlocked=false;
   document.getElementById('cloud-auth-needed')?.remove();
   const before=localCopy();
   owner = server.owner;
@@ -371,6 +386,7 @@ export async function start({ replaced } = {}) {
 
 // The game saved locally: send it to the server a moment later, in one go.
 export function changed() {
+  if(window.filwordProfileBlocked)return;
   revision++;
   write(DIRTY_KEY, 1);
   clearTimeout(timer);
@@ -439,4 +455,49 @@ export async function accountDetails() {
     if(err instanceof SignInNeeded){showSignInNotice();return {state:'signed-out'}};
     return {email:prior?.email,state:'unavailable'};
   }
+}
+
+
+// Clear only this game's current copy and this account's journals, never other apps.
+function clearProfileLocal(account){
+  const same=read(OWNER_KEY)===account||!read(OWNER_KEY);
+  const keys=[];
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key?.startsWith('filword-')&&key.includes(account)&&!key.startsWith('filword-profile-generation:'))keys.push(key);
+  }
+  if(same)keys.push(...SAVE_KEYS,VERSION_KEY,DIRTY_KEY,OWNER_KEY,'filword-account-identity',LAST_ENTRY_KEY);
+  for(const key of keys)localStorage.removeItem(key);
+}
+
+export async function deleteGameProfile(){
+  // Wait for this device's pending save before the destructive server operation.
+  clearTimeout(timer);timer=null;if(pushing)await pushing;
+  const response=await accountApi('/api/profile','DELETE',{confirmation:'УДАЛИТЬ'});
+  if(!response.ok)throw Error('Не удалось удалить профиль. Проверь подключение и повтори.');
+  const result=await response.json();
+  window.filwordProfileBlocked=true;owner=null;clearTimeout(timer);timer=null;
+  clearProfileLocal(result.owner);write('filword-profile-generation:'+result.owner,result.generation);
+  write(OWNER_KEY,result.owner);profileDeletedNotice(result);
+}
+
+function profileDeletedNotice(server){
+  if(document.getElementById('filword-profile-deleted'))return;
+  const dialog=document.createElement('dialog');dialog.id='filword-profile-deleted';dialog.className='profile-confirm';
+  const title=document.createElement('h2');title.textContent='Профиль филвордов удалён';
+  const text=document.createElement('p');text.textContent='Прогресс обоих режимов, монеты, коллекция и место в рейтинге удалены. Общий аккаунт и другие приложения сохранены.';
+  const error=document.createElement('p');error.setAttribute('role','status');
+  const again=document.createElement('button');again.textContent='Начать заново';again.type='button';
+  again.onclick=async()=>{
+    again.disabled=true;
+    try{
+      if(!server){const r=await api('GET');if(!r.ok)throw Error();server=await r.json();clearProfileLocal(server.owner);write('filword-profile-generation:'+server.owner,server.generation);}
+      // The generation header is scoped to the authenticated account.
+      write(OWNER_KEY,server.owner);
+      const r=await accountApi('/api/profile/restart','POST',{confirmation:'НАЧАТЬ ЗАНОВО'});
+      if(!r.ok)throw Error();location.reload();
+    }catch{error.textContent='Не удалось начать заново. Проверь подключение.';again.disabled=false;}
+  };
+  const exit=document.createElement('button');exit.textContent='На главную';exit.type='button';exit.onclick=()=>location.replace(`${HOME_URL}/`);
+  dialog.append(title,text,again,exit,error);dialog.addEventListener('cancel',e=>e.preventDefault());document.body.append(dialog);dialog.showModal();
 }

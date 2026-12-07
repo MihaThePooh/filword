@@ -88,8 +88,8 @@ export function setupLeaderboard({getStats,setStats,capacity,chooseCat}) {
       for(const row of rankingRows(data.rows,data.total)) {
         const tr=node('tr',undefined,row.self?'leader-self':'');
         if(row.gap){tr.classList.add('leader-gap-row');const td=node('td','•••','leader-gap');td.colSpan=3;td.setAttribute('aria-label','Пропущенные места');tr.append(td)}else{
-          if(row.rank<=3)tr.classList.add('leader-medal');
-          const rank=node('td');const medal=PRIZE_CATS.find(c=>c.rank===row.rank);rank.append(medal?portrait(medal):node('span',String(row.rank)));
+          if(row.rank<=3&&row.fields>0)tr.classList.add('leader-medal');
+          const rank=node('td');const medal=row.fields>0?PRIZE_CATS.find(c=>c.rank===row.rank):null;rank.append(medal?portrait(medal):node('span',String(row.rank)));
           const name=node('td',row.nickname);const age=node('small',(row.self?'Это ты · ':'')+ageLabel(row));
           if(row.start_source==='registration')age.title='Для этого старого аккаунта отсчёт ведётся с даты регистрации.';
           name.append(age);
@@ -97,7 +97,7 @@ export function setupLeaderboard({getStats,setStats,capacity,chooseCat}) {
           score.append(node('small',`всего ${amount(row.fields)} ${plural(row.fields,'поле','поля','полей')}`));tr.append(rank,name,score);
         }body.append(tr);
       }
-      content.append(table,node('p',`Всего игроков: ${amount(data.total)}`,'leader-total'));renderPrizes(content,getStats(),setStats,capacity,chooseCat,getStats);
+      content.append(table,node('p',`Всего игроков: ${amount(data.total)}`,'leader-total'),node('p','Игрок остаётся в таблице после первого пройденного поля в любом режиме. Здесь показан результат выбранного режима; за 0 полей приз не выдаётся.','sub'));renderPrizes(content,getStats(),setStats,capacity,chooseCat,getStats);
     }catch(err){if(requestId!==generation)return;status.textContent=err.message;const retry=node('button',undefined,'leader-retry');retry.type='button';retry.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15-6.7L21 7M21 3v4h-4M21 13a9 9 0 0 1-15 6.7L3 17M3 21v-4h4"/></svg><span>Попробовать снова</span>';retry.onclick=open;content.append(retry)}
   }
   item.onclick=open;
