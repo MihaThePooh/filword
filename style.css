@@ -234,7 +234,7 @@ main {
   0%, 100% { box-shadow: 0 0 0 0 rgba(47, 111, 78, 0); }
   35% { box-shadow: 0 0 0 4px rgba(47, 111, 78, .35); }
 }
-.menu-sheet > .sheet-content > button small { display: block; font-size: 12.5px; line-height: 1.35; color: #5c6b62; }
+.menu-sheet > .sheet-content > button small, .menu-sheet > .sheet-content > a small { display: block; font-size: 12.5px; line-height: 1.35; color: #5c6b62; }
 .menu-version { padding: 8px 12px 6px; font-size: 12px; color: var(--muted); }
 @media (min-width: 720px) {
   .menu-sheet { left: calc(50% - 232px); right: auto; width: 300px; }

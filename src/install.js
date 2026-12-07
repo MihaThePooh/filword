@@ -93,7 +93,8 @@ export function setupMenu() {
     item.classList.toggle('done', done && ready);
     const progress = offline.total ? ` · ${Math.floor(100 * offline.completed / offline.total)}%` : '';
     const title = ready ? (done ? 'Игра установлена' : 'Установить игру') : offline.phase === 'loading' ? 'Скачиваем всю игру' + progress : 'Повторить скачивание';
-    const detail = ready ? 'Вся игра скачана. Работает без интернета' : offline.phase === 'loading' ? 'Котики, фоны и словари. Пока не закрывай игру' : 'Не всё скачалось. Подключись к интернету и повтори';
+    const size = Number.isSafeInteger(offline.bytes) && offline.bytes > 0 ? `. ${(offline.bytes / 1000000).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0МБ` : '';
+    const detail = ready ? 'Вся игра скачана. Работает без интернета' + size : offline.phase === 'loading' ? 'Котики, фоны и словари. Пока не закрывай игру' : 'Не всё скачалось. Подключись к интернету и повтори';
     item.innerHTML = `${title}<small>${detail}</small>`;
     if (status) {
       status.hidden = ready;
