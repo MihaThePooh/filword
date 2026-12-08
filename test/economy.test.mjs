@@ -10,10 +10,10 @@ test('offline projection charges catalogue price and pays cascading achievements
   const base=wallet(1000);
   const events=[{kind:'buy',category:'cats',item:'c21',price:0},{kind:'word',completed:true,clean:true,sniper:true,wordCount:1}];
   const s=projectEconomy(base,events);
-  assert.equal(s.coins,806);assert.equal(s.coinsSpent,500);
+  assert.equal(s.coins,606);assert.equal(s.coinsSpent,700);
   assert.deepEqual(s.skins.owned,['c21']);assert.equal(s.awardCoins.sniper,300);
   assert.equal(base.coins,1000);
-  assert.equal(projectEconomy(s,[{kind:'buy',category:'cats',item:'c21'}]).coins,806);
+  assert.equal(projectEconomy(s,[{kind:'buy',category:'cats',item:'c21'}]).coins,606);
 });
 
 test('durable journal keeps in-flight changes, clears only receipts, and corrects rejected purchases',async()=>{

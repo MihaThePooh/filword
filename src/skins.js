@@ -4,7 +4,8 @@ export { CAT_ROSTER };
 export const ALL_CATS = [...CAT_ROSTER,...PRIZE_CATS];
 export const fieldCats = (stats,capacity=64) => equippedCats(stats,skinsOf(stats).owned,capacity);
 // Cell cosmetics have their own inventory: buying a skin never changes the wallpaper.
-export const CELL_SKINS = CAT_ROSTER.map(cat => ({ id: cat.id, name: cat.name, price: 500 }));
+export const CAT_PRICE = 700;
+export const CELL_SKINS = CAT_ROSTER.map(cat => ({ id: cat.id, name: cat.name, price: CAT_PRICE }));
 const regularIds = new Set(CAT_ROSTER.map(cat=>cat.id));
 const catalog = new Map([...CELL_SKINS,...PRIZE_CATS].map(item => [item.id, item]));
 // Spread the related base portraits through the themed cats. Keep this order
@@ -43,6 +44,14 @@ export function wearSkin(stats, id) {
   const skins = skinsOf(stats);
   if (id !== null && !skins.owned.includes(id)) return stats;
   return { ...stats, skins: { ...skins, active: id === null ? null : 'cats' } };
+}
+export function toggleCells(stats,capacity=64) {
+  const skins=skinsOf(stats);
+  if(skins.active)return wearSkin(stats,null);
+  const available=[...skins.owned,...PRIZE_CATS.filter(c=>stats?.champions?.owned?.includes(c.id)).map(c=>c.id)];
+  if(!available.length)return stats;
+  const equipped=fieldCats(stats,capacity);
+  return {...stats,skins:{...skins,active:'cats',equipped:equipped.length?equipped:available.slice(0,capacity)}};
 }
 export function keepSkins(stats, previous) {
   const remote = skinsOf(stats), local = skinsOf(previous);

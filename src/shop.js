@@ -9,7 +9,7 @@ import { updateHeaderContrast } from './header-contrast.js';
 // so the economy can be tested without a browser; applyTheme is the only part
 // that touches the page.
 
-const PRICE = 700;
+const PRICE = 1000;
 export const BACKGROUNDS = [
   { id: 'coral-arabesque', name: 'Коралловая арабеска', price: PRICE },
   { id: 'blue-lace', name: 'Голубое кружево', price: PRICE },

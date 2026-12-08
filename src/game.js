@@ -7,7 +7,7 @@ import { replacePlannedCat, equippedCats, equipCat } from './champions.js';
 import {openCatPicker} from './cat-picker.js';
 import { setupHeaderContrast } from './header-contrast.js';
 import { syncCats, revealCat } from './cat-collection.js';
-import { ALL_CATS, fieldCats, CAT_ROSTER, CELL_SKINS, ownsSkin, activeSkin, trySkin, buySkin, wearSkin, applySkin, paintLetter, catMarkup, shuffleCats, paintCatSample, catShopOrder, skinsOf } from './skins.js';
+import { ALL_CATS, CAT_PRICE, toggleCells, fieldCats, CAT_ROSTER, CELL_SKINS, ownsSkin, activeSkin, trySkin, buySkin, applySkin, paintLetter, catMarkup, shuffleCats, paintCatSample, catShopOrder, skinsOf } from './skins.js';
 // Game screen: draws the board, follows the finger, colours found words.
 
 import {
@@ -56,7 +56,7 @@ const STORAGE_KEY = CFG.stateKey;
 const BOARD_SIZE = CFG.size;
 // Shown in the menu, so it is easy to tell which version a phone runs.
 // Must match CACHE in sw.js (a test checks it).
-export const VERSION = 108;
+export const VERSION = 109;
 const STATS_KEY = CFG.statsKey;
 setupHeaderContrast();
 // Only the middle part of a cell reacts to the finger. Crossing a corner
@@ -448,7 +448,7 @@ function renderShop() {
   const title = document.getElementById('shopTitle');
   title.textContent = shopSection === 'home' ? 'Магазин' : shopSection === 'cats' ? 'Котики' : 'Фоны';
   document.getElementById('shopBack').hidden = shopSection === 'home';
-  document.getElementById('shopDescription').textContent = shopSection === 'cats' ? 'Каждый котик — 500 монет. В начале поля котиков нет. На каждом поле появляется выбранный состав котиков — по одному на клетку, без повторов (до 64 во взрослой игре и до 25 в детской). Обычно в нём все купленные котики. Призовых добавляй в достижении «Чемпионы»: при полном составе выберешь замену, а прежний котик останется в коллекции. Они открываются вместе с буквами найденного слова. Полная коллекция заполняет всё поле. На новом поле расположение случайное; при возвращении на текущее оно сохраняется. Зажми котика на поле, чтобы рассмотреть на весь экран. После открытия можно отвести палец в сторону; отпусти, чтобы закрыть. Нажми на котика в магазине, чтобы рассмотреть его крупно перед покупкой. «Назад» вернёт в каталог без покупки.' : shopSection === 'backgrounds' ? 'Примерь фон перед покупкой. Купленное остаётся навсегда.' : 'Выбери, что хочешь изменить в игре.';
+  document.getElementById('shopDescription').textContent = shopSection === 'cats' ? 'Каждый котик — 700 монет. В начале поля котиков нет. На каждом поле появляется выбранный состав котиков — по одному на клетку, без повторов (до 64 во взрослой игре и до 25 в детской). Обычно в нём все купленные котики. Призовых добавляй в достижении «Чемпионы»: при полном составе выберешь замену, а прежний котик останется в коллекции. Они открываются вместе с буквами найденного слова. Полная коллекция заполняет всё поле. На новом поле расположение случайное; при возвращении на текущее оно сохраняется. Зажми котика на поле, чтобы рассмотреть на весь экран. После открытия можно отвести палец в сторону; отпусти, чтобы закрыть. Нажми на котика в магазине, чтобы рассмотреть его крупно перед покупкой. «Назад» вернёт в каталог без покупки.' : shopSection === 'backgrounds' ? 'Примерь фон перед покупкой. Купленное остаётся навсегда.' : 'Выбери, что хочешь изменить в игре.';
   if (shopSection === 'home') {
     for (const [section,name] of [['backgrounds','Фоны'],['cats','Котики']]) {
       const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'sitem category-item'; tile.dataset.section = section;
@@ -479,8 +479,9 @@ function renderShop() {
 
 function renderSkinShop(shelf) {
   const classic = document.createElement('button'); classic.type = 'button'; classic.className = 'classic-cells-button'; classic.dataset.skin = 'classic';
-  classic.textContent = activeSkin(stats) ? 'Вернуть обычные клетки' : 'Сейчас обычные клетки';
-  classic.addEventListener('click', () => { stats = wearSkin(stats,null); applySkin(stats); saveStats(); render(); renderShop(); }); shelf.appendChild(classic);
+  const ownedCats=skinsOf(catStats()).owned.length+(catStats().champions?.owned?.length||0);
+  classic.textContent = activeSkin(catStats()) ? 'Вернуть обычные клетки' : ownedCats ? 'Поставить котиков на поле' : 'Сейчас обычные клетки';classic.disabled=!ownedCats;
+  classic.addEventListener('click', () => updateCats(toggleCells(catStats(),BOARD_SIZE*BOARD_SIZE))); shelf.appendChild(classic);
   const manage=document.createElement('button');manage.type='button';manage.className='classic-cells-button';manage.id='manageFieldCats';manage.textContent=`Котики на поле · ${fieldCats(catStats(),BOARD_SIZE*BOARD_SIZE).length}/${BOARD_SIZE*BOARD_SIZE}`;manage.onclick=()=>manageCats();shelf.append(manage);
   for (const index of catShopOrder()) {
     const item = CELL_SKINS[index];
@@ -488,7 +489,7 @@ function renderSkinShop(shelf) {
     const tile = document.createElement('button'); tile.type = 'button'; tile.dataset.skin = item.id;
     tile.className = `sitem skin-item${owned ? ' owned' : ''}${owned && fieldCats(catStats(),BOARD_SIZE*BOARD_SIZE).includes(item.id) ? ' on' : ''}`;
     tile.innerHTML = '<div class="sthumb cat-thumb"><div class="cell shop-cat-cell"></div></div>'
-      + `<div class="snm">${item.name}</div><div class="spr">` + (owned ? (fieldCats(catStats(),BOARD_SIZE*BOARD_SIZE).includes(item.id) ? 'На поле' : 'Добавить на поле') : '<span class="coin"></span>500') + '</div>';
+      + `<div class="snm">${item.name}</div><div class="spr">` + (owned ? (fieldCats(catStats(),BOARD_SIZE*BOARD_SIZE).includes(item.id) ? 'На поле' : 'Добавить на поле') : `<span class="coin"></span>${CAT_PRICE}`) + '</div>';
     tile.addEventListener('click', () => {
       if (!owned) { startTryOn(item.id,'skin'); return; }
       selectOwnedCat(item.id);
@@ -564,7 +565,7 @@ function endTryOn(bought) {
 
 function buyTried(replacement = null) {
   if(typeof replacement!=='string')replacement=null;
-  if(tryingKind==='skin'&&trying&&!replacement&&fieldCats(catStats(),BOARD_SIZE*BOARD_SIZE).length>=BOARD_SIZE*BOARD_SIZE){openCatPicker({getStats:catStats,getLayout:catLayout,onChange:updateCats,capacity:BOARD_SIZE*BOARD_SIZE,incoming:trying,price:500,onReplace:oldId=>buyTried(oldId)});return}
+  if(tryingKind==='skin'&&trying&&!replacement&&fieldCats(catStats(),BOARD_SIZE*BOARD_SIZE).length>=BOARD_SIZE*BOARD_SIZE){openCatPicker({getStats:catStats,getLayout:catLayout,onChange:updateCats,capacity:BOARD_SIZE*BOARD_SIZE,incoming:trying,price:CAT_PRICE,onReplace:oldId=>buyTried(oldId)});return}
   const id = trying;
   const info = tryingKind === 'skin' ? trySkin(stats, id) : tryOn(stats, id);
   const next = id && (tryingKind === 'skin' ? buySkin(catStats(), id,{replace:replacement,capacity:BOARD_SIZE*BOARD_SIZE}) : buy(stats, id));
