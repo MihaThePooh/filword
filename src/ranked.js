@@ -74,7 +74,7 @@ export function completedRanked(board){
     const cycle=activeMode==='kids'?220:2110;
     const previous=board.ranked.restarted?[]:data.recipe.used;
     data.recipe={...data.recipe,ordinal:proof.ordinal+1,cycle_solved:(board.ranked.restarted?0:data.recipe.cycle_solved)+1,
-      used:[...new Set([...previous,...board.words.map(w=>w.word)])]};
+      used:[...new Set([...previous,...board.words.map(w=>w.g||w.word)])]};
   }
   // Recipe advancement and journal append are persisted in the same write.
   write(data);schedule();

@@ -6,7 +6,7 @@ if(!target)throw Error('Pass the backend catalog directory');
 mkdirSync(target,{recursive:true});
 for(const [mode,file] of [['adult','words'],['kids','kids']]) {
   const entries=JSON.parse(readFileSync(new URL(`../data/${file}.json`,import.meta.url)))
-    .map(cleanDictionaryEntry).filter(Boolean).map(({w,r,x})=>({w,r,...(x===1?{x}: {})}));
+    .map(cleanDictionaryEntry).filter(Boolean).map(({w,r,x,g})=>({w,r,...(g?{g}:{}),...(x===1?{x}: {})}));
   writeFileSync(`${target}/${mode}.json`,JSON.stringify(entries)+'\n');
   console.log(mode,entries.length);
 }

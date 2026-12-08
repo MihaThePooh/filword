@@ -1,3 +1,9 @@
+// Keep the old generator slot so queued offline proofs retain their exact paths.
+// This is an inflected plural, not an accepted lexical plural such as ножницы.
+export const TARGET_REPLACEMENTS = {'законы':{w:'лунник',d:['Травянистое растение семейства капустных с округлыми серебристыми плодами.'],s:'лу́нник',g:'законы'}};
+export const generationWord = entry => entry.g || entry.w || entry.word;
+export function replaceTarget(entry){const replacement=TARGET_REPLACEMENTS[entry.w];return replacement?{...entry,...replacement}:entry}
+
 // Shared spelling-level exclusions: a clean homonym must not admit a swear word.
 const EXCLUDED = new Set(`
 блядь бля блядство блядина блядник блядослов
@@ -36,6 +42,7 @@ export function repairSavedWords(saved, dictionary, used = new Set()) {
   const found = new Set((result.found ?? []).map(([i]) => i));
   for (const [i, entry] of result.board.words.entries()) {
     entry.defs = (entry.defs ?? []).filter(d => !containsExcludedText(d));
+    if (TARGET_REPLACEMENTS[entry.word]){const replacement=TARGET_REPLACEMENTS[entry.word];[...replacement.w].forEach((letter,j)=>{result.board.letters[entry.cells[j]]=letter});result.board.words[i]={...entry,word:replacement.w,defs:replacement.d,stress:replacement.s,g:replacement.g};occupied.add(replacement.w);continue}
     if (!isExcludedWord(entry.word)) continue;
     const candidates = dictionary.filter(w => !isExcludedWord(w.w) && [...w.w].length === entry.cells.length && !occupied.has(w.w));
     const replacement = candidates.find(w => !used.has(w.w)) ?? candidates[0];

@@ -15,7 +15,7 @@
 import { createRng, pick } from './rng.js';
 import { randomPath } from './path.js';
 import { splitLengths, SplitError } from './split.js';
-import { isExcludedWord } from './word-policy.js';
+import { generationWord, isExcludedWord } from './word-policy.js';
 
 const TOP = 300; // pick among this many most frequent unused words of a length
 const SURPRISE_CHANCE = 0.1; // sometimes any unused word, e.g. an early "коромысло"
@@ -39,7 +39,7 @@ const isRare = (entry) => entry.x === 1;
 function countAvailable(index, used, rare = false) {
   const counts = {};
   for (const [len, list] of Object.entries(index)) {
-    counts[len] = list.reduce((n, e) => n + (used.has(e.w) || isRare(e) !== rare ? 0 : 1), 0);
+    counts[len] = list.reduce((n, e) => n + ((used.has(generationWord(e)) || used.has(e.w)) || isRare(e) !== rare ? 0 : 1), 0);
   }
   return counts;
 }
@@ -48,7 +48,7 @@ function pickWord(list, used, rng, rare = false) {
   const free = [];
   const surprise = rng() < SURPRISE_CHANCE;
   for (const entry of list) {
-    if (used.has(entry.w) || isRare(entry) !== rare) continue;
+    if ((used.has(generationWord(entry)) || used.has(entry.w)) || isRare(entry) !== rare) continue;
     free.push(entry);
     if (!surprise && free.length >= TOP) break;
   }
@@ -66,10 +66,10 @@ export function generateBoard(index, { size = 8, seed = Date.now(), used = new S
   let k = 0;
   for (const [slot, len] of lengths.entries()) {
     const entry = pickWord(index[len], taken, rng, slot === rareSlot);
-    taken.add(entry.w);
+    taken.add(generationWord(entry));
     const cells = path.slice(k, k + len);
     [...entry.w].forEach((ch, i) => { letters[cells[i]] = ch; });
-    words.push({ word: entry.w, cells, defs: entry.d, stress: entry.s });
+    words.push({ word: entry.w, cells, defs: entry.d, stress: entry.s, ...(entry.g?{g:entry.g}:{}) });
     k += len;
   }
   return { size, seed, letters, words };

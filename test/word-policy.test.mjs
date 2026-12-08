@@ -33,3 +33,8 @@ test('repair replaces only an excluded saved path, preserving completion, hints,
  assert.deepEqual(saved,original);assert.equal(fixed.board.words[0].word,'кот');assert.deepEqual(fixed.board.letters,['к','о','т','к']);assert.deepEqual(fixed.found,saved.found);assert.deepEqual(fixed.cats,saved.cats);assert.deepEqual(fixed.hint,saved.hint);assert.deepEqual(fixed.time,saved.time);assert.deepEqual(fixed.bonus,['кот']);assert.deepEqual(fixed.log,[{i:0},{b:'кот'}]);assert.ok(used.has('кот'));
  assert.deepEqual(fixed.board.words[1],saved.board.words[1]);
 });
+
+test('ordinary plural target is repaired without changing paths, found words or ranked proof',()=>{
+ const saved={board:{size:3,letters:[...'законыкот'],words:[{word:'законы',cells:[0,1,2,3,4,5],defs:[]},{word:'кот',cells:[6,7,8],defs:[]}],ranked:{stream:'existing',ordinal:77}},found:[[0,'green']],hint:{words:[0]},cats:{placed:[[0,'v04']]},time:{ms:123}};
+ const fixed=repairSavedWords(saved,[]);assert.equal(fixed.board.words[0].word,'лунник');assert.equal(fixed.board.words[0].g,'законы');assert.deepEqual(fixed.board.words.map(w=>w.cells),saved.board.words.map(w=>w.cells));for(const key of ['found','hint','cats','time'])assert.deepEqual(fixed[key],saved[key]);assert.deepEqual(fixed.board.ranked,saved.board.ranked);assert.deepEqual(fixed.board.letters,[...'лунниккот']);assert.equal(saved.board.words[0].word,'законы');
+});

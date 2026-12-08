@@ -3,10 +3,10 @@
 // Old browsers without it get the plain JSON.
 
 // onProgress(fraction) is called as the gzip file arrives; null = size unknown.
-import { isExcludedWord, cleanDictionaryEntry } from './word-policy.js';
+import { isExcludedWord, cleanDictionaryEntry, replaceTarget } from './word-policy.js';
 
 export async function loadDictionary(onProgress, base = 'data/words.json') {
-  return (await loadJson(base, onProgress)).map(cleanDictionaryEntry).filter(Boolean);
+  return (await loadJson(base, onProgress)).map(cleanDictionaryEntry).filter(Boolean).map(replaceTarget);
 }
 
 // Every noun, frequent or not: used to recognise bonus words.

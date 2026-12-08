@@ -12,7 +12,7 @@ import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { isExcludedWord, containsExcludedText } from '../src/word-policy.js';
+import { isExcludedWord, containsExcludedText, replaceTarget } from '../src/word-policy.js';
 import { REVIEWED_PAIRS } from './reviewed-pairs.mjs';
 
 export const MIN_LEN = 3;
@@ -368,11 +368,11 @@ async function main() {
     if (!isGoodWord(entry.w)) continue;
     bonus.add(entry.w); senses.set(entry.w, entry.d); stress.set(entry.w, new Set([entry.s]));
   }
-  writeFileSync(`${root}data/words.json`, JSON.stringify(out));
+  writeFileSync(`${root}data/words.json`, JSON.stringify(out.map(replaceTarget)));
   writeFileSync(`${root}data/bonus.json`, JSON.stringify([...bonus].sort()));
   // Definitions of bonus words that are not in the main list: a separate file,
   // loaded only when the player opens such a word.
-  const inMain = new Set(words);
+  const inMain = new Set(out.map(replaceTarget).map(e=>e.w));
   const bonusDefs = {};
   for (const w of [...bonus].sort()) {
     if (inMain.has(w) || !senses.has(w)) continue;
