@@ -56,7 +56,7 @@ const STORAGE_KEY = CFG.stateKey;
 const BOARD_SIZE = CFG.size;
 // Shown in the menu, so it is easy to tell which version a phone runs.
 // Must match CACHE in sw.js (a test checks it).
-export const VERSION = 107;
+export const VERSION = 108;
 const STATS_KEY = CFG.statsKey;
 setupHeaderContrast();
 // Only the middle part of a cell reacts to the finger. Crossing a corner
@@ -474,14 +474,7 @@ function renderShop() {
     tile.addEventListener('click', () => onShopTile(b.id));
     shelf.appendChild(tile);
   }
-  // Own photo with a soft filter - a later feature, shown so the shop feels whole.
-  const photo = document.createElement('button');
-  photo.type = 'button';
-  photo.className = 'sitem photo-item';
-  photo.innerHTML = '<div class="sthumb"></div><div class="snm">Поставить своё фото</div>'
-    + '<div class="spr">Скоро</div>';
-  photo.addEventListener('click', () => shopNote(photo, 'Свои фото — скоро'));
-  shelf.appendChild(photo);
+
 }
 
 function renderSkinShop(shelf) {
